@@ -1,63 +1,160 @@
-# Paper Revise
+<h1 align="center">Paper Revise</h1>
 
-英文论文降重与审校技能，适用于 Codex。可以只给英文稿，也可以附上相似度报告、AI 写作报告或多轮修改意见。默认保留作者原有的表达习惯、研究内容、篇幅和文档结构。
+<p align="center"><strong>英文论文改写、逐段审阅与 Word 同步</strong><br>
+A Codex skill for revising academic English and reviewing DOCX edits locally.</p>
 
-An editing skill for English research papers. It pairs plain-English revision with optional Chinese restatement and local DOCX comparison. Compare two Word manuscripts side by side, edit a passage, and save changes directly to a local DOCX. The Python tools and generated page work offline with no third-party dependencies.
+<p align="center"><strong>简体中文</strong> · <a href="README.en.md">English</a></p>
 
-![使用虚构研究展示的逐段审阅页](docs/review.png)
+<p align="center">
+  <a href="https://github.com/zhengqiuyang/paper-revise/releases/latest">下载最新版</a> ·
+  <a href="#安装技能">安装</a> ·
+  <a href="#使用教程">使用教程</a> ·
+  <a href="#可视化审阅">界面演示</a> ·
+  <a href="#本地工具">命令行</a> ·
+  <a href="LICENSE">MIT</a>
+</p>
 
-## 快速开始
+把排版好的英文论文交给 Codex，拿回一份 **Word 修订稿** 和一个 **可编辑的逐段对照页**。你可以看清每处改了什么，保留喜欢的表达，把自己的修改直接写回 Word。已有两版 DOCX 时，也可以单独运行本地工具。
 
-下载 [最新版本](https://github.com/zhengqiuyang/paper-revise/releases/latest) 或克隆仓库。
+![逐词对照模式下，左侧原文用橙色标出删改，右侧修订稿用绿色标出新增表达](docs/review.png)
 
-```sh
-git clone https://github.com/zhengqiuyang/paper-revise.git
-```
+*虚构的花园土温研究。摘要从 35 词改为 23 词，保留了 24 块样地、正午测量和六周观察期。*
 
-将仓库内的 `skills/paper-revise` 整个目录复制到 Codex 的个人技能目录。已设置 `CODEX_HOME` 时使用其下的 `skills`，否则使用 `~/.codex/skills`。最终应能找到 `skills/paper-revise/SKILL.md`。已有同名技能时先比较版本，避免覆盖自己的修改。
+## 从这里开始
 
-打开新对话，附上稿件，输入以下任一请求。
+| 你手边有什么 | 建议操作 | 得到什么 |
+| --- | --- | --- |
+| 一份英文稿，可能还有检测报告或审稿意见 | [安装技能](#安装技能)，在 Codex 中指定底稿和范围 | 英文修订稿，完整 Word 稿默认附审阅页 |
+| 两份已经改好的 DOCX | [直接生成对照](#本地工具)，无需安装 Codex | 离线 HTML，可编辑并导出 Word |
+| 想先体验界面 | [运行虚构示例](#试用示例)，不用提供自己的论文 | 7 处修改，可练习恢复原文、保护公式和保存 |
 
-> $paper-revise 帮我修改这篇英文论文。保留原格式和篇幅，给我一份可逐段对照、编辑并同步到 Word 的审阅页。
+### 试用示例
 
-> $paper-revise 对照这两份报告，只改方法与讨论部分。以我最新的排版稿为准。
-
-> $paper-revise Revise the abstract in plain English. Preserve the uncertainty, numerical results and citations. Return the before and after text.
-
-也可以直接说“帮我给英文论文降重”。显式指定技能名可以减少歧义。
-
-## 编辑时会做什么
-
-- 识别报告类型，按上下文找到对应稿件和段落，避免误改新版本。
-- 对难读的句子可先用中文复述研究事实，核对限定条件后写回英文。保留作者已经说清楚的内容。
-- 按摘要、引言、相关工作、方法、实验、结论分别编辑。摘要默认用陈述句开头。
-- 保持引文归属、数据单位、技术术语和证据强度。支持带版式的稿件，实际编辑能力取决于所在环境的文档工具。
-- 完整 Word 修订稿默认配套离线对照页。需要在 Word 中直接接受或拒绝改动时，可要求制作带修订标记的文档。
-
-## 在浏览器审阅 Word
-
-1. 用桌面版 Edge 或 Chrome 打开本地 HTML 文件。目录按章节排列，可搜索、过滤已看项目和查看逐词差异。左边是原文，右边可以编辑。可采用原文、还原修订稿、撤销或标为已看。
-2. 选择 **开启 Word 同步**。推荐先新建同步副本。也可以选生成页面时的修订稿，页面会核对版本。浏览器需要获得该文件的读写许可。
-3. 停止输入约一秒后会写入文件，等待显示“已同步至 Word”。写入是单向的。请勿同时在 Word 或 WPS 中编辑同一文件。检测到外部修改时会暂停，请下载副本后自行合并。
-4. 无法直接写入时可点击 **下载 Word**。进度保存在当前浏览器的本地存储中，重新打开后需要重新关联文件。清除页面记录不会删除下载的文档。不要用浏览器缓存代替备份。
-
-**隐私提醒**　对照页内嵌完整修订稿（含其中的元数据和批注）与部分原稿。请像保护原论文一样保护 HTML、说明文件、对照报告和浏览器草稿。不要把它们提交到 GitHub。
-
-### 无需安装技能的本地演示
-
-使用 Python 3.10+，在仓库根目录运行下列命令。示例在 `private/demo` 下生成虚构论文的两份 DOCX 和 `review.html`，不会覆盖旧文件。
+下载并解压 [发行包](https://github.com/zhengqiuyang/paper-revise/releases/latest)，在能看到 `skills` 和 `tests` 的目录打开终端。使用 Python 3.10 或更高版本，运行以下命令。macOS 或 Linux 上可用 `python3`，Windows 上可用 `py`。
 
 ```sh
 python tests/make_demo.py
 ```
 
-### 使用自己的稿件
+用桌面版 Edge 或 Chrome 打开 `private/demo/review.html`。点击 **标出差异** 查看摘要，再去第 4 处尝试改写公式旁的句子。点击 **下载 Word**，检查导出的文档里是否保留了 ΔT。重复运行可指定新目录，如 `python tests/make_demo.py private/demo-2`。
+
+## 项目特色
+
+- **保留作者的表达。** 难读的长句可以先用中文讲清研究条件，再用常见英文重述。默认保留篇幅，用陈述句写摘要，已清楚的句子尽量少改。
+- **按版本核对意见。** 有多轮报告时，按上下文定位旧稿中的标记，区分文字相似度与 AI 写作提示。作者后来修改的内容优先保留。
+- **复核研究事实。** 对照脚本提示数值、常用单位、方括号引文、公式和表格变化。作者可以回到对应段落核查比较对象、误差方向和结论范围。
+- **直接在排版稿上审阅。** 浏览器以修订稿为底稿，编辑正文并保留受保护的 Word 内容。支持逐词高亮、改动搜索、按进度筛选、撤销和单向同步。
+
+## 安装技能
+
+**手动安装**　从 [最新版本](https://github.com/zhengqiuyang/paper-revise/releases/latest) 下载 ZIP 并解压。把 `skills/paper-revise` 整个文件夹复制到个人技能目录。默认位置是 `~/.codex/skills/`，已设置 `CODEX_HOME` 时使用它下面的 `skills/`。请连同 `assets`、`agents` 和 `scripts` 一起复制。
+
+**命令行安装**　也可获取 GitHub 当前版本，再按系统选择下面一组命令。已解压 ZIP 的用户从解压后的项目根目录执行安装命令即可。
+
+```sh
+git clone https://github.com/zhengqiuyang/paper-revise.git
+cd paper-revise
+```
+
+<details>
+<summary><strong>Windows · PowerShell</strong></summary>
+
+```powershell
+$skills = if ($env:CODEX_HOME) { Join-Path $env:CODEX_HOME 'skills' } else { Join-Path $HOME '.codex/skills' }
+$target = Join-Path $skills 'paper-revise'
+if (Test-Path -LiteralPath $target) { throw 'paper-revise already exists' }
+New-Item -ItemType Directory -Force -Path $skills | Out-Null
+Copy-Item -LiteralPath './skills/paper-revise' -Destination $target -Recurse
+```
+
+</details>
+
+<details>
+<summary><strong>macOS / Linux · Bash</strong></summary>
+
+```bash
+skills="${CODEX_HOME:-$HOME/.codex}/skills"
+mkdir -p "$skills" && (
+  if [ -e "$skills/paper-revise" ]; then
+    echo "paper-revise already exists"
+  else
+    cp -R ./skills/paper-revise "$skills/"
+  fi
+)
+```
+
+</details>
+
+两组安装命令都会保留已有的同名目录。升级时，先将旧版本备份到技能目录之外，再复制新版本。安装完成后检查 `skills/paper-revise/SKILL.md` 是否位于 Codex 个人目录下。在 Codex **新对话** 中输入 `$paper-revise` 调用。
+
+## 使用教程
+
+### 1. 选择底稿并说明修改范围
+
+附上 DOCX 和需要参考的材料。以下三种请求可以直接复制，文件名按实际情况替换。
+
+**整篇英文论文**
+
+> $paper-revise 请在附上的 Word 排版稿上修改英文。用简单、准确的句式，保留原篇幅、数据、公式、引文和图表。给我一份修订稿和带中文修改理由的逐段审阅页。
+
+**结合多轮报告**
+
+> $paper-revise 以 final.docx 为准，对照两份报告，只改引言和讨论。保留我后来改过的句子。找不到对应段落的意见请单列。
+
+**已有两版，只想对照**
+
+> $paper-revise original.docx 是原稿，revised.docx 是修订稿。请直接生成可编辑的对照页和静态核对清单，保持两份输入文件不变。
+
+### 2. 打开交付文件
+
+| 文件示例 | 用途 |
+| --- | --- |
+| `revised.docx` | 查看完整排版，复核图表、分页和公式 |
+| `review.html` | 在本地浏览器查看、修改并保存段落 |
+| `changes.md` | 可选的静态清单，适合复核数值和引用，不能写回 Word |
+
+## 可视化审阅
+
+### 3. 查看差异并修改句子
+
+左侧目录按章节排列，可以搜索改动中的关键词，或筛选待看和已改动的段落。点击 **标出差异**，橙色表示原稿被改动的文字，绿色表示当前稿新增的文字。点击 **返回编辑** 或右侧高亮区，继续修改英文。
+
+![第 4 处正在编辑温差定义，右栏保留公式标记，左栏显示前三处已看](docs/edit.png)
+
+| 操作 | 结果 |
+| --- | --- |
+| 采用原文 | 把左侧原句放回右栏。两版格式边界不兼容时此按钮不可用 |
+| 还原修订稿 | 回到生成页面时的右栏内容 |
+| 撤销本段操作 | 撤回本次打开页面后对该段的上一步修改 |
+| 已看，下一处 | 记录进度并跳转。已看标记不影响保存，未查看的段落沿用修订稿 |
+
+遇到 `⟦ΔT⟧` 这类标记时，可以修改两侧文字。保留标记和顺序，导出时会换回原有的公式、域或格式边界。
+
+### 4. 将改动保存到 Word
+
+点击 **开启 Word 同步**。首次使用推荐 **新建同步副本**，为审阅稿选择一个新文件名。若要直接修改原有修订稿，选择 **关联已有修订稿**，并选中生成此页时所用的修订稿。页面会检查文件版本。
+
+<img src="docs/sync.png" alt="选择同步文件的弹窗，可关联已有修订稿或新建同步副本" width="540">
+
+授权后，停止输入约一秒，等待右上角显示 **已同步至 Word**。同步方向为 **审阅页 → 本地 DOCX**。请避免同时用 Word 或 WPS 编辑同一文件。重新打开审阅页后需要重新关联文件。
+
+- **浏览器无法直接保存**　点击 **下载 Word** 获取完整副本。
+- **检测到外部改动**　页面会暂停写入。先下载副本，再与外部版本核对。
+- **准备清除记录**　先保存 Word。浏览器本地记录含审阅进度和草稿，清除后不会删除已写出的文件。
+
+## 本地工具
+
+两份稿件的顺序是 **原稿在前、修订稿在后**。在项目根目录运行，只需 Python 3.10+ 标准库。输出路径请使用新文件名。
 
 ```sh
 python skills/paper-revise/scripts/review_docx.py original.docx revised.docx --output review.html
+python skills/paper-revise/scripts/compare_docx.py original.docx revised.docx --report changes.md
 ```
 
-可加 `--notes notes.json` 提供审阅说明，序号与静态对照工具一致。
+<details>
+<summary><strong>自定义每处修改的标题和理由</strong></summary>
+
+按静态清单中的改动序号创建 UTF-8 文件 `notes.json`，从 1 开始。序号指改动在清单中的位置。
 
 ```json
 {
@@ -68,27 +165,29 @@ python skills/paper-revise/scripts/review_docx.py original.docx revised.docx --o
 }
 ```
 
-工具以修订稿为底稿，只替换可编辑文字。双括号 `⟦ ⟧` 内是受保护的公式、域或格式边界。两版的边界不兼容时不能一键采用原文。跨段合并、删除或复杂结构可能只读。段落重排请人工核对。表格、图片、页眉、脚注和文本框等不在编辑区域内。仅处理可信的无宏、无签名、常规 UTF-8 DOCX。压缩包及解压内容分别限 96 MiB，主文档 XML 限 32 MiB。
-
-## 静态对照与测试
-
-Python 3.10 或更高版本即可。以下命令在仓库根目录执行。
-
 ```sh
-python skills/paper-revise/scripts/compare_docx.py original.docx revised.docx --report changes.md
-python -m unittest discover -s tests -v
+python skills/paper-revise/scripts/review_docx.py original.docx revised.docx --output annotated.html --notes notes.json
 ```
 
-不加 `--report` 时只在终端打印摘要和复核项。指定该参数时必须使用未占用的 Markdown 文件名。脚本只读取两份 Word，静态报告不能写回稿件。退出码 0 表示运行完成，复核项仍需人工判断。退出码 2 表示参数、文件或解析出错。
+</details>
 
-段落按正文中非空的直属段落对齐。正文词数是估算值，可能与 Word 有差别。方括号数字引文、数字和部分单位按文本识别。表格、公式、媒体、域和部分附属文件会单独比较。格式或软件重新保存也可能触发提示。脚本不识别全部引用格式，不验证数值与研究对象的对应关系，也不渲染页面。公式在对照中会显示为简化文本，原文件的公式不变。请仅对可信的普通 DOCX 使用此工具。
+<details>
+<summary><strong>支持范围、核对清单与测试</strong></summary>
 
-## 隐私与边界
+- 仅处理可信的普通 DOCX，主文档为 UTF-8 XML，文件无宏、无数字签名。压缩包和解压内容各限 96 MiB，主文档 XML 限 32 MiB。
+- 对照按主文档直属的非空正文段落对齐。大幅重排后请人工核对。合段、删除和复杂修订可能只读。表格、图片、页眉、脚注和文本框不在编辑区内。只有格式或表格变化时，使用静态清单和 Word 检查。
+- 静态脚本省略 `--report` 时只输出摘要和复核项。词数为估算值。数字和引文检查不能验证研究结论，重新保存文件也可能触发格式提示。交稿前请用 Word 核查最终版面。
+- 退出码 0 表示运行完成，2 表示参数、文件或解析错误。运行测试使用 `python -m unittest discover -s tests -v`。
 
-本项目独立开发，未获 Turnitin 官方认证，也没有接入其数据库或检测服务。AI 写作指标和相似度应分开解读，详见 [Turnitin 的报告说明](https://guides.turnitin.com/hc/en-us/articles/22774058814093-Using-the-AI-Writing-Report)。本项目不预测或承诺具体得分。引用、作者署名和使用 AI 的披露应遵守适用的期刊与机构要求。
+</details>
 
-本地脚本不联网。使用 AI 编辑稿件时仍应了解所选客户端和模型的文件处理方式。请勿把稿件、报告、生成的对照、账号信息或未经许可的审稿意见提交到仓库。测试只用合成数据。
+## 隐私与学术规范
 
-## 许可证
+> [!IMPORTANT]
+> 审阅页内嵌完整修订稿（含其中的元数据和批注）以及原文片段。请将 HTML、DOCX、报告和说明文件保存在私人目录中。提交问题时请用虚构示例。
 
-[MIT](LICENSE)。
+对照脚本和浏览器审阅页可离线运行。用 Codex 编辑稿件时，文件处理方式取决于客户端和所选模型。请遵守期刊及机构对引用、作者署名和 AI 使用披露的要求。
+
+本项目与 Turnitin 无隶属关系，未接入其数据库或检测服务，不预测或保证分数。[Turnitin 报告说明](https://guides.turnitin.com/hc/en-us/articles/22774058814093-Using-the-AI-Writing-Report) 解释了 AI 写作指标和相似度的区别。
+
+[MIT 许可证](LICENSE) · [反馈问题](https://github.com/zhengqiuyang/paper-revise/issues) · [English](README.en.md)
