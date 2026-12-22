@@ -59,13 +59,88 @@ function cache() {
     durable = false;
   }
 }
+// Store manuscript text in a single canonical form, independent of the display language.
+const languageKey = "paper-revise:language";
+let lang = /^zh\b/i.test(navigator.language) ? "zh" : "en";
+try {
+  const stored = localStorage.getItem(languageKey);
+  if (stored === "en" || stored === "zh") lang = stored;
+} catch {
+  /* Offline reviews still work without persistent storage. */
+}
+function t(id, params = {}) {
+  return data.ui[lang][id].replace(/\{(\w+)\}/g, (_, key) =>
+    String(params[key]),
+  );
+}
+function local(value) {
+  return typeof value === "string"
+    ? value
+    : value[lang] || value.en || value.zh;
+}
+function labels(row) {
+  const messages = [
+    local(row.reason),
+    ...row.messages.map((code) => t(code)),
+  ].filter(Boolean);
+  return [
+    row.section || t("body"),
+    local(row.title),
+    messages.join(" ") || t("guidance"),
+  ];
+}
+function wordCount(s) {
+  const n = words(s);
+  return n === 1 ? t("oneWord") : t("words", { n });
+}
+// Only translate generated labels, never a formula, quotation or reference field.
+function markers(row, value, from, to) {
+  if (!row.markers || from === to) return value;
+  let n = 0;
+  return value.replace(/⟦([^⟦⟧]*)⟧/g, (match, label) => {
+    const id = row.markers[n++];
+    return id && label === data.ui[from][id]
+      ? "⟦" + data.ui[to][id] + "⟧"
+      : match;
+  });
+}
+function refreshLanguage() {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.title = "Paper Revise · " + t("page");
+  for (const el of document.querySelectorAll("[data-i18n]"))
+    el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll("[data-aria]"))
+    el.setAttribute("aria-label", t(el.dataset.aria));
+  for (const button of document.querySelectorAll("[data-lang]"))
+    button.setAttribute("aria-pressed", String(button.dataset.lang === lang));
+  $("search").placeholder = t("placeholder");
+  $("file").textContent = t("file", { file: data.name });
+}
+for (const button of document.querySelectorAll("[data-lang]")) {
+  button.onclick = () => {
+    if (lang === button.dataset.lang || composition) return;
+    lang = button.dataset.lang;
+    try {
+      localStorage.setItem(languageKey, lang);
+    } catch {}
+    refreshLanguage();
+    renderRow(false);
+  };
+}
+class ReviewError extends Error {
+  constructor(code) {
+    super(code);
+    this.code = code;
+  }
+}
+
 function parse(r, v) {
   if (r.readonly) {
-    if (v !== r.rev[0]) throw Error("此段只可对照。");
+    if (v !== r.rev[0]) throw new ReviewError("readError");
     return [v];
   }
   if (!v.trim() || /[\x00-\x08\x0b-\x1f\ufffe\uffff]/.test(v))
-    throw Error("正文不能为空或包含控制符。");
+    throw new ReviewError("empty");
   let a = v.split(/⟦[^⟦⟧]*⟧/g);
   if (
     a.length !== r.key.length + 1 ||
@@ -74,9 +149,7 @@ function parse(r, v) {
       .map((s, j) => s + (j < r.key.length ? "⟦" + r.key[j] + "⟧" : ""))
       .join("") !== v
   )
-    throw Error(
-      "请保留双括号内的公式、编号和格式边界，缺失时可点击“还原修订稿”。",
-    );
+    throw new ReviewError("markers");
   return a;
 }
 function invalid() {
@@ -84,9 +157,7 @@ function invalid() {
     try {
       parse(rows[j], text[j]);
     } catch (e) {
-      return (
-        "第 " + pad(j + 1) + " 处暂停写入。" + e.message + " 点击这里跳转。"
-      );
+      return t("invalid", { n: pad(j + 1), reason: t(e.code || "failed") });
     }
   }
   return "";
@@ -117,7 +188,7 @@ function build(v) {
     chunks = [];
   for (let { start, end, value } of edits.sort((a, b) => a.start - b.start)) {
     if (start < cursor || end <= start || end > xml.length)
-      throw Error("段落索引无效。");
+      throw new ReviewError("indexError");
     chunks.push(xml.subarray(cursor, start));
     let escaped = value
       .replaceAll("&", "&amp;")
@@ -138,7 +209,7 @@ function build(v) {
       .parseFromString(new TextDecoder().decode(body), "application/xml")
       .querySelector("parsererror")
   )
-    throw Error("文字中含有无法写入 Word 的字符。");
+    throw new ReviewError("xmlError");
   // Update the uncompressed document member and ZIP directory start.
   let start = zip.slice(0, data.start),
     end = zip.slice(data.end),
@@ -167,29 +238,38 @@ function status() {
   $("issue").className = issue ? "warning" : "";
   $("export").disabled = !!issue;
   $("sync").disabled = busy;
-  $("sync").textContent = handle ? "同步设置" : "开启 Word 同步";
-  $("status").textContent = busy
-    ? "正在写入…"
-    : issue
-      ? "等待修正"
-      : error
-        ? "同步已暂停"
-        : handle
-          ? dirty
-            ? "等待写入…"
-            : "已同步至 Word"
-          : !durable
-            ? "草稿仅在本页"
-            : dirty
-              ? "本地草稿 · 未同步"
-              : "未连接 Word";
+  $("sync").textContent = t(handle ? "syncSettings" : "sync");
+  $("status").textContent = t(
+    busy
+      ? "saving"
+      : issue
+        ? "fix"
+        : error
+          ? "paused"
+          : handle
+            ? dirty
+              ? "waiting"
+              : "saved"
+            : !durable
+              ? "volatile"
+              : dirty
+                ? "draft"
+                : "offline",
+  );
   $("tip").className = "tip" + (error ? " warning" : handle ? " sync" : "");
-  $("tip").textContent =
-    error ||
-    (handle
-      ? "自动同步已开启　" + handle.name + "　" + stamp
-      : "在右栏直接改英文。点击“开启 Word 同步”选择写回文件，或改完后下载完整 Word。" +
-        (durable ? " 本机浏览器会记住进度。" : " 关闭页面前请下载。"));
+  const savedAt = stamp
+    ? "  " +
+      t("last", {
+        time: stamp.toLocaleTimeString(lang === "zh" ? "zh-CN" : "en-GB", {
+          hour12: false,
+        }),
+      })
+    : "";
+  $("tip").textContent = error
+    ? t(error) + " " + t("safe")
+    : handle
+      ? t("enabled", { file: handle.name }) + savedAt
+      : t("tip") + " " + t(durable ? "remember" : "warning");
 }
 function visible() {
   let q = $("search").value.trim().toLowerCase(),
@@ -202,7 +282,7 @@ function visible() {
           (f === "todo" && !done[j]) ||
           (f === "ok" && done[j]) ||
           (f === "edit" && changed(j))) &&
-        [...rows[j].lab, before[j], text[j]]
+        [...labels(rows[j]), before[j], text[j]]
           .join(" ")
           .toLowerCase()
           .includes(q),
@@ -212,13 +292,13 @@ function menu(scroll = false) {
   let n = done.filter(Boolean).length;
   $("progress").max = rows.length;
   $("progress").value = n;
-  $("count").textContent = "已看 " + n + " / " + rows.length;
+  $("count").textContent = t("progress", { n, total: rows.length });
   let last = "",
     box = $("list"),
     y = box.scrollTop;
   box.replaceChildren();
   for (let k of visible()) {
-    let [s, t] = rows[k].lab;
+    let [s, title] = labels(rows[k]);
     if (s !== last) {
       let h = document.createElement("h4");
       h.textContent = s;
@@ -228,7 +308,7 @@ function menu(scroll = false) {
     let b = document.createElement("button");
     for (let [tag, v] of [
       ["small", pad(k + 1)],
-      ["span", t],
+      ["span", title],
       ["b", (changed(k) ? "● " : "") + (done[k] ? "✓" : "")],
     ]) {
       let el = document.createElement(tag);
@@ -242,7 +322,7 @@ function menu(scroll = false) {
     };
     box.append(b);
   }
-  if (!box.children.length) box.textContent = "没有符合条件的段落";
+  if (!box.children.length) box.textContent = t("none");
   box.scrollTop = y;
   if (scroll && innerWidth > 870)
     box.querySelector(".chosen")?.scrollIntoView({ block: "nearest" });
@@ -258,17 +338,20 @@ function fit() {
 }
 function differences() {
   let left = before[cur],
-    right = text[cur].replace(/⟦(?:格式|边界)⟧/g, "").replace(/[⟦⟧]/g, "");
+    right = text[cur].replace(/⟦([^⟦⟧]*)⟧/g, (_, label) => label);
+  if (rows[cur].markers) {
+    let k = 0;
+    right = text[cur].replace(/⟦([^⟦⟧]*)⟧/g, (_, label) =>
+      rows[cur].markers[k++] ? "" : label,
+    );
+  }
   $("edit").hidden = compare;
   $("marked").hidden = !compare;
-  $("diff").textContent = compare ? "返回编辑" : "标出差异";
+  $("diff").textContent = t(compare ? "back" : "diff");
   $("diff").setAttribute("aria-pressed", String(compare));
-  $("hint").textContent =
-    rows[cur].key.length && !compare
-      ? "⟦ ⟧ 标出公式、格式或编号。请保留标记，导出时会自动换回对应的 Word 内容。"
-      : "";
+  $("hint").textContent = rows[cur].key.length && !compare ? t("hint") : "";
   if (!compare) {
-    $("old").textContent = left || "（新增段落）";
+    $("old").textContent = left || t("added");
     requestAnimationFrame(fit);
     return;
   }
@@ -316,7 +399,7 @@ function differences() {
   } else {
     $("old").textContent = left;
     $("marked").textContent = right;
-    $("hint").textContent = "段落很长，已切换到整段对照。";
+    $("hint").textContent = t("long");
   }
 }
 $("diff").onclick = () => {
@@ -340,41 +423,45 @@ $("issue").onclick = () => {
 };
 
 function actions() {
-  $("mark").textContent =
-    (changed(cur) ? "● 你已改动　" : "") + (done[cur] ? "✓ 已看" : "待看");
-  $("wcB").textContent = words(text[cur]) + " 词";
-  $("check").textContent = done[cur] ? "标为待看" : "标为已看";
+  $("mark").textContent = done.every(Boolean)
+    ? t("allDone", { total: rows.length })
+    : (changed(cur) ? t("changed") + "　" : "") +
+      (done[cur] ? "✓ " + t("ok") : t("todo"));
+  $("wcB").textContent = wordCount(text[cur]);
+  $("check").textContent = t(done[cur] ? "markTodo" : "markOk");
   $("orig").disabled =
     !rows[cur].restore || text[cur] === join(rows[cur], "restore");
   $("reset").disabled = !changed(cur);
   $("undo").disabled = !hist[cur].length;
   $("go").textContent = done.every((a, j) => a || cur === j)
-    ? "完成审阅"
-    : "已看，下一处 →";
+    ? t("finish")
+    : t("go");
   $("prev").disabled = cur === 0;
   $("next").disabled = cur === rows.length - 1;
   status();
 }
-function openRow(j) {
-  cur = j;
-  let r = rows[j];
-  $("where").textContent = r.lab[0] + "　" + pad(j + 1) + " / " + rows.length;
-  $("heading").textContent = r.lab[1];
-  $("note").textContent = r.lab[2];
-  $("old").textContent = before[j].replace(/[⟦⟧]/g, "");
-  $("edit").value = text[j];
-  $("wcA").textContent = words(before[j]) + " 词";
-
-  $("edit").readOnly = r.readonly;
-  document.querySelector("label[for=edit]").textContent = r.readonly
-    ? "当前稿 · 只读"
-    : "当前稿 · 可编辑";
-  menu(true);
+function renderRow(scroll) {
+  const row = rows[cur],
+    [section, title, reason] = labels(row);
+  $("where").textContent = section + "　" + pad(cur + 1) + " / " + rows.length;
+  $("heading").textContent = title;
+  $("note").textContent = reason;
+  const displayed = markers(row, text[cur], "zh", lang);
+  if ($("edit").value !== displayed) $("edit").value = displayed;
+  $("wcA").textContent = wordCount(before[cur]);
+  $("edit").readOnly = row.readonly;
+  document.querySelector("label[for=edit]").textContent = t(
+    row.readonly ? "readonly" : "editable",
+  );
+  menu(scroll);
   actions();
   differences();
+}
+function openRow(j) {
+  cur = j;
+  renderRow(true);
   cache();
   $("main").scrollTop = 0;
-  requestAnimationFrame(fit);
 }
 function change(v, history = true) {
   if (rows[cur].readonly || v === text[cur]) return;
@@ -391,7 +478,7 @@ function change(v, history = true) {
   if (!composition) delay();
 }
 function apply(s, history = true) {
-  $("edit").value = s;
+  $("edit").value = markers(rows[cur], s, "zh", lang);
   change(s, history);
   if (compare) differences();
   fit();
@@ -399,7 +486,7 @@ function apply(s, history = true) {
 $("edit").oninput = (e) => {
   let s = e.target.value.replace(/[\r\n\t]+/g, " ");
   if (s !== e.target.value) e.target.value = s;
-  change(s);
+  change(markers(rows[cur], s, lang, "zh"));
   fit();
 };
 $("edit").oncompositionstart = () => {
@@ -433,14 +520,21 @@ $("go").onclick = () => {
   else {
     menu();
     actions();
-    $("mark").textContent = "✓ " + rows.length + " 处已全部看完";
+
     if (!handle) $("sync").click();
   }
 };
 window.addEventListener("resize", fit);
 
 const opts = {
-  types: [{ description: "Word 文档", accept: { [type]: [".docx"] } }],
+  types: [
+    {
+      get description() {
+        return t("fileType");
+      },
+      accept: { [type]: [".docx"] },
+    },
+  ],
   excludeAcceptAllOption: true,
 };
 const digest = async (blob) =>
@@ -462,11 +556,7 @@ function fail(e) {
     return;
   }
   handle = null;
-  error =
-    (e.name === "Error"
-      ? e.message
-      : "写入未完成，请关闭占用文件的 Word 或 WPS 后重试。") +
-    " 你的改动仍在页面里，可下载 Word 副本。";
+  error = e instanceof ReviewError ? e.code : "failed";
   status();
 }
 async function save(first = false) {
@@ -482,8 +572,7 @@ async function save(first = false) {
     let blob = build(v),
       expected = await digest(blob);
     let old = await h.getFile();
-    if ((await digest(old)) !== lastDigest)
-      throw Error("文件已被其他程序修改，为保护你的修改已停止同步。");
+    if ((await digest(old)) !== lastDigest) throw new ReviewError("conflict");
     let stream = await h.createWritable();
     try {
       await stream.write(blob);
@@ -495,11 +584,10 @@ async function save(first = false) {
       throw e;
     }
     if ((await digest(await h.getFile())) !== expected)
-      throw Error("文件校验未通过，已停止同步。");
+      throw new ReviewError("verification");
     lastDigest = expected;
     lastSaved = s;
-    stamp =
-      "上次保存 " + new Date().toLocaleTimeString("zh-CN", { hour12: false });
+    stamp = new Date();
     cache();
   } catch (e) {
     fail(e);
@@ -525,29 +613,26 @@ async function connect(fresh) {
     let h = fresh
       ? await window.showSaveFilePicker({ ...opts, suggestedName: defaultName })
       : (await window.showOpenFilePicker({ ...opts, multiple: false }))[0];
-    if (!/\.docx$/i.test(h.name)) throw Error("请选择 .docx 文件。");
+    if (!/\.docx$/i.test(h.name)) throw new ReviewError("fileTypeError");
     let file = await h.getFile(),
       sum = await digest(file);
-    if (fresh && file.size !== 0)
-      throw Error("请选择一个未使用的新文件名，已有文件未覆盖。");
+    if (fresh && file.size !== 0) throw new ReviewError("exists");
     if (
       !fresh &&
       sum !== data.sha &&
       sum !== lastDigest &&
       sum !== (await digest(build(text)))
     )
-      throw Error("所选文件和本页的修订稿版本不一致，已取消关联。");
+      throw new ReviewError("wrongVersion");
     if (
       !fresh &&
       sum !== (await digest(build(text))) &&
       (sum !== data.sha || !same(text, base)) &&
-      !confirm(
-        "将把本页已改动的段落写入 " + h.name + "，并继续自动同步。是否继续？",
-      )
+      !confirm(t("confirmLink", { file: h.name }))
     )
       return;
     if ((await h.requestPermission({ mode: "readwrite" })) !== "granted")
-      throw Error("未获得写入许可。");
+      throw new ReviewError("permission");
     handle = h;
     lastDigest = sum;
     stamp = "";
@@ -584,8 +669,6 @@ $("stop").onclick = () => {
   status();
 };
 $("close").onclick = () => $("dialog").close();
-$("file").textContent =
-  "请选择 " + data.name + "，或上次由本页同步的文件。内容不匹配时会停止写入。";
 $("capable").hidden = !window.showSaveFilePicker || !window.showOpenFilePicker;
 $("nocap").hidden = !$("capable").hidden;
 let exported = "";
@@ -597,7 +680,7 @@ $("export").onclick = () => {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     exported = JSON.stringify(text);
-    if (!handle) $("status").textContent = "已发起下载 · 未连接 Word";
+    if (!handle) $("status").textContent = t("downloading");
   } catch (e) {
     fail(e);
   }
@@ -617,11 +700,7 @@ window.onbeforeunload = (e) => {
   }
 };
 $("clearCache").onclick = () => {
-  if (
-    busy ||
-    !confirm("清除此页保存在浏览器的改动和进度？已写入 Word 的内容不变。")
-  )
-    return;
+  if (busy || !confirm(t("confirmClear"))) return;
   clearTimeout(timer);
   handle = null;
   try {
@@ -630,4 +709,5 @@ $("clearCache").onclick = () => {
   window.onbeforeunload = null;
   location.reload();
 };
+refreshLanguage();
 openRow(cur);

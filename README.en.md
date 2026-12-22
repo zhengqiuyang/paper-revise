@@ -15,7 +15,7 @@
 
 Start with a formatted manuscript and get **a revised DOCX and an editable comparison page**. Read the original beside the revision, restore a sentence, or make your own edits and save them to Word. If you already have two drafts, the local tools work independently of Codex.
 
-![Word-level comparison of the original abstract in orange and the revised abstract in green](docs/review.png)
+![Word-level comparison of the original abstract in orange and the revised abstract in green](docs/review-en.png)
 
 *In this fictional study, the abstract goes from 35 words to 23. The revision keeps the 24 plots, noon measurements and six-week observation period.*
 
@@ -35,7 +35,7 @@ Extract the [latest release](https://github.com/zhengqiuyang/paper-revise/releas
 python tests/make_demo.py
 ```
 
-Open `private/demo/review.html` in desktop Edge or Chrome. The interface is in Chinese. Click **标出差异** (Show differences) to compare the abstracts. Go to change 4, edit the words around the equation, then click **下载 Word** (Download Word). Check that ΔT appears in the exported document. To repeat the demo, choose a new directory such as `python tests/make_demo.py private/demo-2`.
+Open `private/demo/review.html` in desktop Edge or Chrome. Select **English** or **中文** in the top right. Click **Show differences** to compare the abstracts. Go to change 4, edit the words around the equation, then click **Download Word**. Check that ΔT appears in the exported document. To repeat the demo, choose a new directory such as `python tests/make_demo.py private/demo-2`.
 
 ## What the skill does
 
@@ -114,32 +114,36 @@ Attach the DOCX and any relevant feedback. Adapt one of these prompts to your fi
 
 ## Visual review
 
+**Switch languages.** The page initially uses Chinese if your browser's preferred language is Chinese, and English otherwise. Choose **中文 / English** in the header or sync dialog. The browser remembers your preference when local storage is available. Switching preserves the manuscript and your review progress without writing to Word.
+
+Older HTML pages are self-contained. Save pending edits first, then generate a new bilingual page from the original and the saved revision.
+
 ### 3. Review and edit a passage
 
-The sidebar groups changes by section. Search the changed passages or filter for pending and edited items. Choose **标出差异** (Show differences) to see removed text in orange and added text in green. Select **返回编辑** (Back to editing) or click the highlighted right panel to edit it.
+The sidebar groups changes by section. Search the changed passages or filter for pending and edited items. Choose **Show differences** to see removed text in orange and added text in green. Select **Back to editing** or click the highlighted right panel to edit it.
 
-![Editing a formula-bearing paragraph on the right. The first three entries in the sidebar are marked as reviewed.](docs/edit.png)
+![Editing a formula-bearing paragraph on the right. The first three entries in the sidebar are marked as reviewed.](docs/edit-en.png)
 
 | Button | What happens |
 | --- | --- |
-| 采用原文 · Use original | Copies the left passage into the right panel. Disabled when the two versions have incompatible formatting boundaries |
-| 还原修订稿 · Reset revision | Restores the right panel to the revision captured when this page was created |
-| 撤销本段操作 · Undo | Reverses the last edit to this passage in the current session |
-| 已看，下一处 · Mark reviewed and continue | Records progress and moves on. Saving includes pending passages in their current state |
+| Use original | Copies the left passage into the right panel. Disabled when the two versions have incompatible formatting boundaries |
+| Reset revision | Restores the right panel to the revision captured when this page was created |
+| Undo | Reverses the last edit to this passage in the current session |
+| Reviewed, next → | Records progress and moves on. Saving includes pending passages in their current state |
 
 Edit the words around markers such as `⟦ΔT⟧`. Keep each marker intact and in order so the editor can preserve the corresponding equation, field or formatting boundary in Word.
 
 ### 4. Save changes to Word
 
-Click **开启 Word 同步** (Enable Word sync). For your first review, choose **新建同步副本** (Create a synced copy) and give it a new name. To edit the existing revision, choose **关联已有修订稿** (Link an existing revision) and select the exact DOCX used to generate this page. The editor checks the file version.
+Click **Enable Word sync**. For your first review, choose **Create a synced copy** and give it a new name. To edit the existing revision, choose **Link an existing revision** and select the exact DOCX used to generate this page. The editor checks the file version.
 
-<img src="docs/sync.png" alt="File picker options for linking an existing revision or saving a new synced copy" width="540">
+<img src="docs/sync-en.png" alt="File picker options for linking an existing revision or saving a new synced copy" width="540">
 
-Grant write access, then pause typing for about a second. Wait for **已同步至 Word** (Saved to Word). Sync runs **from the review page to the local DOCX**. Avoid simultaneous edits to that file in Word or WPS. Reconnect the file after reopening the page.
+Grant write access, then pause typing for about a second. Wait for **Saved to Word**. Sync runs **from the review page to the local DOCX**. Avoid simultaneous edits to that file in Word or WPS. Reconnect the file after reopening the page.
 
-- **Direct saving unavailable?** Select **下载 Word** (Download Word) to export a complete copy.
+- **Direct saving unavailable?** Select **Download Word** to export a complete copy.
 - **External changes detected?** The editor pauses writes. Download a separate copy and reconcile the two versions.
-- **Clearing local data?** Save a DOCX first. **清除此页的本地记录** clears this page's browser draft and progress. Previously saved files remain available.
+- **Clearing local data?** Save a DOCX first. **Clear local draft and progress** clears this page's browser draft and progress. Previously saved files remain available.
 
 ## Local tools
 
@@ -153,13 +157,16 @@ python skills/paper-revise/scripts/compare_docx.py original.docx revised.docx --
 <details>
 <summary><strong>Add a title and an explanation to each change</strong></summary>
 
-Create a UTF-8 `notes.json` file. Use the one-based change numbers in the static checklist as keys.
+Create a UTF-8 `notes.json` file. Use the one-based change numbers in the static checklist as keys. Each `title` and `reason` can be a fixed string or a `zh`/`en` object. A single translation stays visible in both languages.
 
 ```json
 {
   "1": {
-    "title": "Study setting and sample",
-    "reason": "Name the comparison first and retain the site and sample size."
+    "title": {"zh": "研究对象与样本范围", "en": "Study setting and sample"},
+    "reason": {
+      "zh": "在首句说明比较对象，保留地点和样本量。",
+      "en": "Name the comparison first. Keep the setting and sample size."
+    }
   }
 }
 ```

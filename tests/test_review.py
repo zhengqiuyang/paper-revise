@@ -83,3 +83,38 @@ class ReviewTests(unittest.TestCase):
         self.assertEqual(rows[0]['key'],['12'])
         self.assertEqual(rows[0]['ids'][1],[])
         self.assertEqual(rows[0]['restore'],['See ',''])
+
+    def test_bilingual_page(self):
+        demo(self.folder)
+        html = self.out.read_text(encoding='utf8')
+        data = json.loads(re.search(r'<script id="payload"[^>]*>(.*?)</script>',html,re.S)[1])
+        self.assertEqual(set(data['ui']), {'zh','en'})
+        zh, en = data['ui']['zh'], data['ui']['en']
+        self.assertEqual(set(zh),set(en))
+        for name in zh:
+            fields = lambda s: sorted(re.findall(r'\{(\w+)\}', s))
+            self.assertEqual(fields(zh[name]),fields(en[name]),name)
+        for name in re.findall(r'data-(?:aria|i18n)="(\w+)"',html):
+            self.assertIn(name, en)
+        for row in data['rows']:
+            self.assertEqual(set(row['title']),{'zh','en'})
+            self.assertEqual(set(row['reason']),{'zh','en'})
+
+    def test_note_compatibility(self):
+        word(self.a,paragraph("The count was 4."))
+        word(self.b,paragraph("The count was 5."))
+        notes = {"1":{"title":"Count","reason":{"en":"Check the count."}}}
+        row = generate(self.a,self.b,self.out,notes)[0]
+        self.assertEqual(row['title'],"Count")
+        self.assertEqual(row['reason'],notes['1']['reason'])
+        self.assertIn('flags',row['messages'])
+        with self.assertRaises(ValueError):
+            generate(self.a,self.b,self.folder/'bad.html',{'1':{'reason':{'fr':'test'}}})
+
+    def test_markers_are_distinct_from_real_text(self):
+        content = ('<w:p><w:r><w:t>Compare </w:t><w:tab/></w:r>'
+                   '<m:oMath><m:r><m:t>制表</m:t></m:r></m:oMath>'
+                   '<w:r><w:t> here</w:t></w:r></w:p>')
+        row = self.build(content,content.replace('Compare','Check'))[0]
+        self.assertEqual(row['key'],['制表','制表'])
+        self.assertEqual(row['markers'],{0:'tab'})

@@ -89,7 +89,7 @@ def text_ranges(raw, root):
 
 
 def paragraphs(body):
-    section = '正文'
+    section = None
     values, info = [], []
     field_depth = 0
     for p in body.findall(W+'p'):
@@ -125,12 +125,15 @@ def math_label(node):
 def split(p, offsets):
     """Map editable runs, with immutable markers for special content and boundaries."""
     parts, ids, locks = [''], [[]], []
+    marker_types = {}
     depth = 0
     field = ''
     style = None
 
-    def lock(s):
+    def lock(s, kind=None):
         nonlocal style
+        if kind:
+            marker_types[len(locks)] = kind
         locks.append(s)
         parts.append('')
         ids.append([])
@@ -141,13 +144,15 @@ def split(p, offsets):
             continue
         if node.tag in BOUNDARY:
             if parts[-1] and not depth:
-                lock('边界')
+                lock('边界', 'boundary')
             continue
         if node.tag == M+'oMath':
-            lock(math_label(node) or '公式')
+            value = math_label(node)
+            lock(value or '公式', None if value else 'equation')
             continue
         if node.tag in (W+'hyperlink', W+'fldSimple'):
-            lock(visible(node) or '链接或域')
+            value = visible(node)
+            lock(value or '链接或域', None if value else 'reference')
             continue
         if node.tag != W+'r':
             return None
@@ -165,7 +170,7 @@ def split(p, offsets):
                 elif kind == 'end':
                     depth -= 1
                     if depth == 0:
-                        lock(field or '域')
+                        lock(field or '域', None if field else 'field')
                         field = ''
                 if depth < 0:
                     return None
@@ -175,26 +180,40 @@ def split(p, offsets):
                 if not c.text:
                     continue
                 if special or not c.text.strip('\u200b\u200c\ufeff'):
-                    lock(c.text if c.text.isprintable() else '特殊格式')
+                    if c.text.isprintable():
+                        lock(c.text)
+                    else:
+                        lock('特殊格式', 'special')
                     continue
                 if parts[-1] and style != fmt:
-                    lock('格式')
+                    lock('格式', 'format')
                 parts[-1] += c.text
                 ids[-1].append(offsets.get(c))
                 style = fmt
             elif c.tag in (W+'tab', W+'br', W+'cr', W+'footnoteReference',
                            W+'endnoteReference', W+'commentReference', W+'drawing'):
-                lock({W+'tab':'制表', W+'drawing':'图', W+'br':'换行',
-                      W+'cr':'换行'}.get(c.tag,'注'))
+                lock(*{W+'tab': ('制表','tab'), W+'drawing': ('图','figure'),
+                       W+'br': ('换行','br'), W+'cr': ('换行','br')}.get(c.tag, ('注','note')))
             else:
                 return None
-    while locks and locks[-1]=='边界' and not parts[-1]:
+    while locks and marker_types.get(len(locks)-1)=='boundary' and not parts[-1]:
+        marker_types.pop(len(locks)-1)
         locks.pop()
         parts.pop()
         ids.pop()
     if depth or any(re.search(r'[⟦⟧\r\n\t]', v) for v in parts+locks):
         return None
-    return parts, locks, ids
+    return parts, locks, ids, marker_types
+
+
+def localized(value):
+    """Accept the original single string or a pair of optional translations."""
+    if isinstance(value, str):
+        return value
+    if (isinstance(value, dict) and value and set(value) <= {'zh','en'}
+            and all(isinstance(x,str) and x.strip() for x in value.values())):
+        return value
+    raise ValueError('Use a string or a zh/en object for each note title and reason')
 
 
 def make_rows(old, new, offsets, notes):
@@ -209,7 +228,7 @@ def make_rows(old, new, offsets, notes):
             title = snippet[:25]+'…'
         note = []
         if tokens(' '.join(left)) != tokens(' '.join(right)):
-            note.append('数字、单位或引文有变化，请核对上下文。')
+            note.append('flags')
         one = len(left) == len(right) == 1
         editable = len(right) == 1 and len(left) <= 1 and not q[j][2]
         target = split(q[j][1],offsets) if editable else None
@@ -217,13 +236,13 @@ def make_rows(old, new, offsets, notes):
         row = dict(old='\n'.join(left), rev=['\n'.join(right)], key=[], ids=[[]],
                    restore=None, readonly=True)
         if target and any(target[2]):
-            parts, locks, ids = target
-            row.update(rev=parts,key=locks,ids=ids,readonly=False)
+            parts, locks, ids, marker_types = target
+            row.update(rev=parts,key=locks,ids=ids,markers=marker_types,readonly=False)
             if source:
                 row['old'] = ''.join(s+(source[1][k] if k<len(source[1]) and
-                                  source[1][k] not in ('格式','边界') else '')
+                                  k not in source[3] else '')
                                   for k,s in enumerate(source[0]))
-            if source and source[1] == locks and all(
+            if source and source[1] == locks and source[3] == marker_types and all(
                     not s or dest for s,dest in zip(source[0],ids)):
                 row['restore'] = source[0]
             elif source and not source[1] and all(
@@ -231,17 +250,18 @@ def make_rows(old, new, offsets, notes):
             ) and sum(bool(dest) for dest in ids)==1:
                 row['restore'] = [source[0][0] if dest else '' for dest in ids]
             elif left:
-                note.append('两版的格式或字段不同，请在右栏手动改写。')
+                note.append('incompatible')
             else:
-                note.append('新增段落。')
+                note.append('insert')
         else:
-            note.append('段落增删、合并或含复杂结构，仅供对照。请在 Word 中处理。')
+            note.append('complex')
         custom = notes.get(str(len(rows)+1),{})
-        if not isinstance(custom,dict) or not all(isinstance(v,str) for v in custom.values()):
-            raise ValueError('Expected a note object containing strings')
-        if custom.get('reason'):
-            note.insert(0,custom['reason'])
-        row['lab'] = [section,custom.get('title') or title,' '.join(note) or '对照原文，检查改写是否保留研究含义。']
+        if not isinstance(custom,dict):
+            raise ValueError('Expected a JSON object for each change')
+        row['section'] = section
+        row['title'] = localized(custom.get('title','')) or title
+        row['reason'] = localized(custom.get('reason',''))
+        row['messages'] = note
         rows.append(row)
     if not rows:
         raise ValueError('No changed nonempty body paragraphs. Compare tables and formatting separately.')
@@ -278,7 +298,8 @@ def generate(original, revised, output, notes=None):
     if notes is not None and not isinstance(notes,dict):
         raise ValueError('Notes must be a JSON object')
     rows = make_rows(left,right,text_ranges(raw,root),notes or {})
-    payload = dict(rows=rows,sha=sha(blob),original=sha(first),name=revised.name,
+    ui = json.loads((ASSETS/"locales.json").read_text(encoding="utf-8"))
+    payload = dict(rows=rows,ui=ui,sha=sha(blob),original=sha(first),name=revised.name,
                    **package(blob,raw))
     # Manuscript text is data, never interpreted as HTML or script.
     encoded = json.dumps(payload,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')

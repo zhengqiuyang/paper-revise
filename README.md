@@ -36,7 +36,7 @@ A Codex skill for revising academic English and reviewing DOCX edits locally.</p
 python tests/make_demo.py
 ```
 
-用桌面版 Edge 或 Chrome 打开 `private/demo/review.html`。点击 **标出差异** 查看摘要，再去第 4 处尝试改写公式旁的句子。点击 **下载 Word**，检查导出的文档里是否保留了 ΔT。重复运行可指定新目录，如 `python tests/make_demo.py private/demo-2`。
+用桌面版 Edge 或 Chrome 打开 `private/demo/review.html`。在右上角选择 **中文** 或 **English**。点击 **标出差异** 查看摘要，再去第 4 处尝试改写公式旁的句子。点击 **下载 Word**，检查导出的文档里是否保留了 ΔT。重复运行可指定新目录，如 `python tests/make_demo.py private/demo-2`。
 
 ## 项目特色
 
@@ -115,6 +115,10 @@ mkdir -p "$skills" && (
 
 ## 可视化审阅
 
+**切换语言**　审阅页首次打开时跟随浏览器的首选语言，中文环境显示中文，其他语言环境显示英文。点击右上角或同步弹窗中的 **中文 / English** 即可切换。浏览器允许本地存储时会记住选择。切换不会翻译论文原文、改变审阅进度或写入 Word。
+
+旧版 HTML 是独立文件。请先保存已有改动，再用原稿和已保存的修订稿生成新的双语审阅页。
+
 ### 3. 查看差异并修改句子
 
 左侧目录按章节排列，可以搜索改动中的关键词，或筛选待看和已改动的段落。点击 **标出差异**，橙色表示原稿被改动的文字，绿色表示当前稿新增的文字。点击 **返回编辑** 或右侧高亮区，继续修改英文。
@@ -154,13 +158,16 @@ python skills/paper-revise/scripts/compare_docx.py original.docx revised.docx --
 <details>
 <summary><strong>自定义每处修改的标题和理由</strong></summary>
 
-按静态清单中的改动序号创建 UTF-8 文件 `notes.json`，从 1 开始。序号指改动在清单中的位置。
+按静态清单中的改动序号创建 UTF-8 文件 `notes.json`，从 1 开始。`title` 和 `reason` 各自可填一段固定文字，或提供 `zh`、`en` 两种版本随界面切换。只有一种版本时原样显示。
 
 ```json
 {
   "1": {
-    "title": "研究对象与样本范围",
-    "reason": "在首句说明比较对象，保留地点和样本量。"
+    "title": {"zh": "研究对象与样本范围", "en": "Study setting and sample"},
+    "reason": {
+      "zh": "在首句说明比较对象，保留地点和样本量。",
+      "en": "Name the comparison first. Keep the setting and sample size."
+    }
   }
 }
 ```

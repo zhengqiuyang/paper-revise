@@ -108,7 +108,7 @@
     .shell {
       display: grid;
       grid-template-columns: 272px 1fr;
-      height: calc(100dvh - 72px);
+      min-height: 0;
     }
     aside {
       display: flex;
@@ -349,9 +349,6 @@
       .head {
         padding: 10px;
       }
-      .shell {
-        height: calc(100dvh - 80px);
-      }
     }
     @media (max-width: 870px) {
       .shell {
@@ -430,66 +427,158 @@
       font-size: 16.5px;
       line-height: 1.56;
     }
+    body {
+      display: grid;
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100dvh;
+    }
+    .languages {
+      display: inline-flex;
+      gap: 2px;
+      border: 1px solid #bdcfcd;
+      padding: 3px;
+      border-radius: 9px;
+      background: #f5f9f8;
+    }
+    .languages button {
+      padding: 5px 10px;
+      border: 0;
+      font-size: 13px;
+      font-weight: 600;
+      line-height: 1.5;
+      background: transparent;
+      color: #48645e;
+      border-radius: 6px;
+      margin: 0;
+    }
+    .languages button[aria-pressed="true"] {
+      background: var(--teal);
+      color: white;
+    }
+    .languages button:hover:not([aria-pressed="true"]) {
+      background: #e0edea;
+    }
+    #status {
+      text-align: right;
+    }
+    .find select {
+      max-width: 100%;
+    }
+    h2,
+    #note,
+    #tip,
+    nav button span {
+      overflow-wrap: anywhere;
+    }
+    #issue {
+      display: block;
+      text-align: left;
+      border: 0;
+      width: 100%;
+      cursor: pointer;
+    }
+    #issue:empty {
+      display: none;
+    }
+    #list {
+      min-height: 0;
+    }
+    @media (max-width: 870px) {
+      body {
+        display: block;
+        height: auto;
+      }
+      header .languages {
+        margin-left: auto;
+      }
+      header #status {
+        width: 100%;
+        text-align: left;
+        order: 4;
+      }
+      header #sync,
+      header #export {
+        order: 5;
+      }
+      .languages button {
+        padding: 4px 7px;
+      }
+    }
+    @media (max-width: 540px) {
+      header h1 {
+        display: none;
+      }
+      .brand {
+        border: 0;
+        padding: 0;
+      }
+    }
   </style>
   <header class="flex">
     <div class="brand">Paper Revise</div>
-    <h1>逐段对照</h1>
+    <h1 data-i18n="app"></h1>
     <div class="grow"></div>
     <div id="status" role="status"></div>
-    <button id="sync" class="primary">开启 Word 同步</button
-    ><button id="export">下载 Word</button>
+    <div class="languages" role="group" data-aria="language">
+      <button type="button" lang="zh-CN" data-lang="zh">中文</button
+      ><button type="button" lang="en" data-lang="en">English</button>
+    </div>
+    <button id="sync" class="primary"></button>
+    <button id="export" data-i18n="download"></button>
   </header>
   <div class="shell">
     <aside id="side">
       <div class="find">
         <div class="flex">
-          <strong id="count" class="grow"></strong
-          ><select id="filter" aria-label="筛选段落">
-            <option value="all">全部</option>
-            <option value="todo">待看</option>
-            <option value="edit">有改动</option>
-            <option value="ok">已看</option>
+          <strong id="count" class="grow"></strong>
+          <select id="filter" data-aria="filter">
+            <option value="all" data-i18n="all"></option>
+            <option value="todo" data-i18n="todo"></option>
+            <option value="edit" data-i18n="edit"></option>
+            <option value="ok" data-i18n="ok"></option>
           </select>
         </div>
-        <progress id="progress" value="0" max="1"></progress
-        ><input
-          id="search"
-          type="search"
-          placeholder="搜索章节、原文或改写"
-          aria-label="搜索"
-        />
+        <progress
+          id="progress"
+          value="0"
+          max="1"
+          aria-labelledby="count"
+        ></progress>
+        <input id="search" type="search" data-aria="searchLabel" />
       </div>
-      <nav id="list"></nav>
+      <nav id="list" data-aria="pick"></nav>
     </aside>
     <main id="main">
       <div class="wrap">
         <div id="tip" class="tip"></div>
         <div class="flex">
-          <button class="pick" id="pick">目录</button>
+          <button class="pick" id="pick" data-i18n="pick"></button>
           <div id="where" class="over"></div>
           <div class="grow"></div>
-          <span id="mark"></span><button id="diff">标出差异</button
-          ><button id="prev">上一处</button><button id="next">下一处</button>
+          <span id="mark"></span><button id="diff"></button>
+          <button id="prev" data-i18n="prev"></button
+          ><button id="next" data-i18n="next"></button>
         </div>
         <h2 id="heading"></h2>
         <div id="note"></div>
         <div class="compare">
           <section class="paper">
             <div class="head flex">
-              原稿<span class="grow"></span><span id="wcA"></span>
+              <strong data-i18n="original"></strong><span class="grow"></span
+              ><span id="wcA"></span>
             </div>
             <div id="old" class="eng" lang="en"></div>
           </section>
           <section class="paper new">
             <div class="head flex">
-              <label for="edit">当前稿</label><span class="grow"></span
+              <label for="edit"></label><span class="grow"></span
               ><span id="wcB"></span>
             </div>
             <div
               id="marked"
               tabindex="0"
               role="button"
-              aria-label="返回编辑"
+              data-aria="back"
               class="eng"
               lang="en"
               hidden
@@ -499,54 +588,53 @@
               class="eng"
               lang="en"
               spellcheck="false"
-              aria-label="编辑当前段落"
+              data-aria="editLabel"
             ></textarea>
           </section>
         </div>
         <div id="hint"></div>
-        <div id="issue" role="alert"></div>
+        <button id="issue" aria-live="polite"></button>
         <footer class="flex">
-          <button id="orig">采用原文</button
-          ><button id="reset">还原修订稿</button
-          ><button id="undo">撤销本段操作</button>
+          <button id="orig" data-i18n="orig"></button>
+          <button id="reset" data-i18n="reset"></button>
+          <button id="undo" data-i18n="undo"></button>
           <div class="grow"></div>
-          <button id="check" class="plain">标为已看</button
-          ><button id="go" class="primary">已看，下一处 →</button>
+          <button id="check" class="plain"></button>
+          <button id="go" class="primary"></button>
         </footer>
         <div class="fine">
-          <button class="plain" id="clearCache">清除此页的本地记录</button
-          ><br />● 表示你改过的段落，✓
-          表示已看。标为已看只记录进度，未查看的段落沿用当前稿。<br />本页内含论文，请勿公开分享。开启同步后请勿同时用
-          Word 或 WPS 修改同一份文件。
+          <button class="plain" id="clearCache" data-i18n="clearCache"></button>
+          <br /><span data-i18n="legend"></span><br /><span
+            data-i18n="privacy"
+          ></span>
         </div>
       </div>
     </main>
   </div>
-  <dialog id="dialog">
-    <h2>选择同步文件</h2>
-    <p>
-      在本页改完一段，停顿约 1 秒就会自动写入所选 Word
-      文件。已在本页改过的内容也会一并写入。
-    </p>
-    <div id="capable">
-      <button id="link" class="primary">关联已有修订稿</button>
-      <p id="file"></p>
-      <button id="create">新建同步副本</button>
-      <p>选择一个新文件名，保留原来的修订稿。再次打开网页时需重新关联。</p>
-    </div>
-    <p id="nocap" hidden>
-      当前浏览器不支持直接写入文件。请用电脑上的 Edge 或 Chrome 打开本地
-      HTML，或编辑后点击“下载 Word”。
-    </p>
+  <dialog id="dialog" aria-labelledby="chooseTitle">
     <div class="flex">
-      <button id="stop" hidden>断开同步</button>
+      <h2 class="grow" id="chooseTitle" data-i18n="choose"></h2>
+      <div class="languages" role="group" data-aria="language">
+        <button type="button" lang="zh-CN" data-lang="zh">中文</button
+        ><button type="button" lang="en" data-lang="en">English</button>
+      </div>
+    </div>
+    <p data-i18n="explainSync"></p>
+    <div id="capable">
+      <button id="link" class="primary" data-i18n="link"></button>
+      <p id="file"></p>
+      <button id="create" data-i18n="create"></button>
+      <p data-i18n="newCopy"></p>
+    </div>
+    <p id="nocap" hidden data-i18n="nocap"></p>
+    <div class="flex">
+      <button id="stop" hidden data-i18n="stop"></button>
       <div class="grow"></div>
-      <button id="close">关闭</button>
+      <button id="close" data-i18n="close"></button>
     </div>
   </dialog>
   <noscript
-    >请在电脑上用 Edge 或 Chrome 打开这个本地 HTML 文件，并启用
-    JavaScript。</noscript
+    >请启用 JavaScript。 Enable JavaScript to review the document.</noscript
   >
   <script id="payload" type="application/json">
     __PAYLOAD__

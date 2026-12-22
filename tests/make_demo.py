@@ -70,7 +70,18 @@ def demo(folder):
                 '</w:t></w:r><m:oMath><m:r><m:t>ΔT</m:t></m:r></m:oMath><w:r><w:t xml:space="preserve">')
             content += p
         word(folder / filename, content)
-    notes = {str(i+1): {'title': row[1], 'reason': row[2]} for i,row in enumerate(entries)}
+    explanations = [
+        ('Study setting and sample', 'Name the comparison first. Keep the setting and sample size.'),
+        ('Prior research', 'Keep the citation and the conditions of the earlier study.'),
+        ('Measurement depth', 'Specify where and how deep the measurements were taken.'),
+        ('Paired measurements', 'Simplify the definition without changing the temperature symbol.'),
+        ('Temperature difference', 'Preserve the direction of the difference and its unit.'),
+        ('Limits of the observations', 'Noon measurements cannot establish a nighttime effect.'),
+        ('Scope of the conclusion', 'Keep the conclusion specific to this garden.'),
+    ]
+    notes = {str(i+1): {'title': {'zh': row[1], 'en': en[0]},
+                         'reason': {'zh': row[2], 'en': en[1]}}
+             for i,(row,en) in enumerate(zip(entries,explanations,strict=True))}
     generate(folder/'original.docx', folder/'revised.docx', folder/'review.html', notes)
 
 
