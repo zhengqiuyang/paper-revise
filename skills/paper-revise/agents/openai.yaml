@@ -1,0 +1,4 @@
+interface:
+  display_name: "英文论文降重与逐段审阅"
+  short_description: "在原排版稿上修改英文论文，逐段对照、编辑并同步写回 Word"
+  default_prompt: "用 $paper-revise 修改英文论文，保留篇幅和排版，生成支持编辑和 Word 同步的逐段对照页。"

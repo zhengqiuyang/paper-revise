@@ -1,0 +1,557 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  />
+  <title>Paper Revise · 逐段对照与同步</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font:
+        14px/1.6 "Microsoft YaHei UI",
+        "Microsoft YaHei",
+        sans-serif;
+      background: #f6f7f9;
+      color: #192d3a;
+      --teal: #066657;
+      --line: #dce3e6;
+      --muted: #576d7b;
+    }
+    button,
+    input,
+    select,
+    textarea {
+      font: inherit;
+      color: inherit;
+    }
+    button,
+    select {
+      cursor: pointer;
+    }
+    button,
+    select,
+    input {
+      padding: 8px 13px;
+      border: 1px solid #cfd9de;
+      background: white;
+      border-radius: 7px;
+    }
+    button:hover,
+    select:hover {
+      border-color: var(--teal);
+      color: var(--teal);
+      background: #f1faf7;
+    }
+    button:focus-visible,
+    input:focus,
+    select:focus,
+    textarea:focus {
+      outline: 2px solid #248979;
+      outline-offset: 2px;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: default;
+    }
+    button.primary {
+      background: var(--teal);
+      color: white;
+      border-color: var(--teal);
+    }
+    button.primary:hover {
+      background: #074e44;
+    }
+    .plain {
+      border: 0;
+      background: none;
+      color: var(--teal);
+    }
+    .flex {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .grow {
+      flex: 1;
+    }
+    header {
+      padding: 15px 26px;
+      background: #fff;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand {
+      font:
+        700 21px Georgia,
+        serif;
+      letter-spacing: 1px;
+      color: var(--teal);
+      padding-right: 15px;
+      border-right: 1px solid var(--line);
+    }
+    h1 {
+      margin: 0 0 0 4px;
+      font-size: 18px;
+    }
+    #status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .shell {
+      display: grid;
+      grid-template-columns: 272px 1fr;
+      height: calc(100dvh - 72px);
+    }
+    aside {
+      display: flex;
+      flex-direction: column;
+      border-right: 1px solid var(--line);
+      background: white;
+      min-height: 0;
+    }
+    .find {
+      padding: 20px 15px 10px;
+    }
+    input {
+      width: 100%;
+      margin-top: 12px;
+      background: #f6f8f9;
+    }
+    select {
+      font-size: 13px;
+      padding: 5px 6px;
+    }
+    progress {
+      display: block;
+      margin-top: 12px;
+      width: 100%;
+      height: 5px;
+      accent-color: var(--teal);
+    }
+    nav {
+      overflow: auto;
+      padding: 0 10px 18px;
+    }
+    nav button {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      text-align: left;
+      border: 0;
+      padding: 9px 7px;
+      gap: 9px;
+      font-size: 13px;
+    }
+    nav small {
+      font-size: 12px;
+      color: #6b7985;
+      font-variant-numeric: tabular-nums;
+    }
+    nav b {
+      color: var(--teal);
+      margin-left: auto;
+    }
+    nav .chosen {
+      background: #dff2ec;
+      color: #064f46;
+      font-weight: 700;
+    }
+    h4 {
+      color: #647784;
+      font-size: 12px;
+      margin: 16px 6px 5px;
+    }
+    main {
+      padding: 24px 3% 36px;
+      overflow: auto;
+    }
+    .wrap {
+      max-width: 1430px;
+      margin: auto;
+    }
+    .tip {
+      background: #e8f1f7;
+      border-radius: 8px;
+      font-size: 13px;
+      padding: 10px 14px;
+      color: #345163;
+      margin-bottom: 22px;
+    }
+    .tip.sync {
+      background: #dff2ec;
+      color: #044f43;
+    }
+    .warning {
+      color: #993b18 !important;
+      background: #fff1e4;
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    .over {
+      font-size: 13px;
+      color: var(--teal);
+      font-weight: bold;
+      letter-spacing: 0.5px;
+    }
+    h2 {
+      margin: 6px 0;
+      font-size: 24px;
+      line-height: 1.4;
+    }
+    #note {
+      color: var(--muted);
+      margin: 5px 0 18px;
+    }
+    .compare {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .paper {
+      background: white;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      min-width: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .head {
+      padding: 12px 17px;
+      border-bottom: 1px solid var(--line);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .head span {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--muted);
+    }
+    .new {
+      border-color: #99c5b8;
+    }
+    .new .head {
+      background: #edf8f4;
+      color: var(--teal);
+    }
+    .eng {
+      padding: 16px 19px;
+      font:
+        17px/1.64 Georgia,
+        "Times New Roman",
+        serif;
+      color: #263540;
+      overflow-wrap: anywhere;
+      white-space: pre-wrap;
+    }
+    textarea.eng {
+      border: 0;
+      border-radius: 5px;
+      width: 100%;
+      background: white;
+      min-height: 235px;
+      resize: vertical;
+      outline-offset: -3px;
+      flex: 1;
+    }
+    #old {
+      color: #435467;
+    }
+    #hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 11px;
+    }
+    #issue {
+      margin-top: 10px;
+    }
+    #issue:empty,
+    #hint:empty {
+      display: none;
+    }
+    footer {
+      margin-top: 18px;
+    }
+    .fine {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 20px;
+    }
+    dialog {
+      max-width: min(540px, 96vw);
+      border: 0;
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: 0 10px 70px #0014;
+      color: inherit;
+    }
+    dialog::backdrop {
+      background: #10243577;
+    }
+    dialog p {
+      color: #4e6571;
+    }
+    dialog button {
+      margin: 5px 0;
+    }
+    #keys {
+      color: #256858;
+    }
+    #mark {
+      font-size: 13px;
+      color: var(--teal);
+    }
+    .pick {
+      display: none;
+    }
+    #suggest {
+      color: #795015;
+      border-color: #cdb58d;
+    }
+    #success {
+      color: var(--teal);
+      font-weight: 600;
+    }
+    #file {
+      word-break: break-all;
+    }
+    @media (max-width: 1050px) {
+      .shell {
+        grid-template-columns: 224px 1fr;
+      }
+      main {
+        padding: 20px;
+      }
+      header {
+        padding: 12px 15px;
+      }
+      .eng {
+        font-size: 16px;
+        padding: 12px;
+      }
+      .compare {
+        gap: 10px;
+      }
+      #status {
+        max-width: 210px;
+      }
+      nav button {
+        font-size: 12px;
+      }
+      .head {
+        padding: 10px;
+      }
+      .shell {
+        height: calc(100dvh - 80px);
+      }
+    }
+    @media (max-width: 870px) {
+      .shell {
+        display: block;
+        height: auto;
+      }
+      nav {
+        max-height: 212px;
+      }
+      aside {
+        display: none;
+      }
+      aside.visible {
+        display: block;
+      }
+      .pick {
+        display: block;
+      }
+      .compare {
+        grid-template-columns: 1fr;
+      }
+      #status {
+        max-width: 100%;
+      }
+      h2 {
+        font-size: 21px;
+      }
+      main {
+        padding: 14px;
+      }
+      .tip {
+        margin-bottom: 14px;
+      }
+      button {
+        padding: 7px 10px;
+      }
+      h1 {
+        font-size: 16px;
+      }
+      .brand {
+        font-size: 19px;
+      }
+      #old {
+        max-height: 37vh;
+        overflow: auto;
+      }
+    }
+    mark {
+      color: inherit;
+      background: #ffe1d6;
+      border-radius: 3px;
+    }
+    #marked mark {
+      background: #c9efdf;
+    }
+    #marked {
+      cursor: text;
+    }
+    #edit[hidden],
+    #marked[hidden] {
+      display: none;
+    }
+    #diff[aria-pressed="true"] {
+      background: #e1f3ee;
+      border-color: var(--teal);
+      color: var(--teal);
+    }
+    textarea.eng {
+      flex: auto;
+    }
+    #issue {
+      cursor: pointer;
+    }
+    #old,
+    .eng {
+      font-size: 16.5px;
+      line-height: 1.56;
+    }
+  </style>
+  <header class="flex">
+    <div class="brand">Paper Revise</div>
+    <h1>逐段对照</h1>
+    <div class="grow"></div>
+    <div id="status" role="status"></div>
+    <button id="sync" class="primary">开启 Word 同步</button
+    ><button id="export">下载 Word</button>
+  </header>
+  <div class="shell">
+    <aside id="side">
+      <div class="find">
+        <div class="flex">
+          <strong id="count" class="grow"></strong
+          ><select id="filter" aria-label="筛选段落">
+            <option value="all">全部</option>
+            <option value="todo">待看</option>
+            <option value="edit">有改动</option>
+            <option value="ok">已看</option>
+          </select>
+        </div>
+        <progress id="progress" value="0" max="1"></progress
+        ><input
+          id="search"
+          type="search"
+          placeholder="搜索章节、原文或改写"
+          aria-label="搜索"
+        />
+      </div>
+      <nav id="list"></nav>
+    </aside>
+    <main id="main">
+      <div class="wrap">
+        <div id="tip" class="tip"></div>
+        <div class="flex">
+          <button class="pick" id="pick">目录</button>
+          <div id="where" class="over"></div>
+          <div class="grow"></div>
+          <span id="mark"></span><button id="diff">标出差异</button
+          ><button id="prev">上一处</button><button id="next">下一处</button>
+        </div>
+        <h2 id="heading"></h2>
+        <div id="note"></div>
+        <div class="compare">
+          <section class="paper">
+            <div class="head flex">
+              原稿<span class="grow"></span><span id="wcA"></span>
+            </div>
+            <div id="old" class="eng" lang="en"></div>
+          </section>
+          <section class="paper new">
+            <div class="head flex">
+              <label for="edit">当前稿</label><span class="grow"></span
+              ><span id="wcB"></span>
+            </div>
+            <div
+              id="marked"
+              tabindex="0"
+              role="button"
+              aria-label="返回编辑"
+              class="eng"
+              lang="en"
+              hidden
+            ></div>
+            <textarea
+              id="edit"
+              class="eng"
+              lang="en"
+              spellcheck="false"
+              aria-label="编辑当前段落"
+            ></textarea>
+          </section>
+        </div>
+        <div id="hint"></div>
+        <div id="issue" role="alert"></div>
+        <footer class="flex">
+          <button id="orig">采用原文</button
+          ><button id="reset">还原修订稿</button
+          ><button id="undo">撤销本段操作</button>
+          <div class="grow"></div>
+          <button id="check" class="plain">标为已看</button
+          ><button id="go" class="primary">已看，下一处 →</button>
+        </footer>
+        <div class="fine">
+          <button class="plain" id="clearCache">清除此页的本地记录</button
+          ><br />● 表示你改过的段落，✓
+          表示已看。标为已看只记录进度，未查看的段落沿用当前稿。<br />本页内含论文，请勿公开分享。开启同步后请勿同时用
+          Word 或 WPS 修改同一份文件。
+        </div>
+      </div>
+    </main>
+  </div>
+  <dialog id="dialog">
+    <h2>选择同步文件</h2>
+    <p>
+      在本页改完一段，停顿约 1 秒就会自动写入所选 Word
+      文件。已在本页改过的内容也会一并写入。
+    </p>
+    <div id="capable">
+      <button id="link" class="primary">关联已有修订稿</button>
+      <p id="file"></p>
+      <button id="create">新建同步副本</button>
+      <p>选择一个新文件名，保留原来的修订稿。再次打开网页时需重新关联。</p>
+    </div>
+    <p id="nocap" hidden>
+      当前浏览器不支持直接写入文件。请用电脑上的 Edge 或 Chrome 打开本地
+      HTML，或编辑后点击“下载 Word”。
+    </p>
+    <div class="flex">
+      <button id="stop" hidden>断开同步</button>
+      <div class="grow"></div>
+      <button id="close">关闭</button>
+    </div>
+  </dialog>
+  <noscript
+    >请在电脑上用 Edge 或 Chrome 打开这个本地 HTML 文件，并启用
+    JavaScript。</noscript
+  >
+  <script id="payload" type="application/json">
+    __PAYLOAD__
+  </script>
+  <script>
+    __APP_JS__;
+  </script>
+</html>
